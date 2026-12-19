@@ -43,7 +43,7 @@ defaults and comments.
 | Source | Enable with |
 |--------|-------------|
 | RSS feeds | `rss.urls` in `war-alert.yml` |
-| Twitter/X | `TWITTERAPI_KEY` in `.env` and `twitter.usernames` in `war-alert.yml` |
+| Twitter/X | `twitter.usernames` in `war-alert.yml` and a key in `.env`. For paid Blipbird reads set `TWITTER_PROVIDER=blipbird` and `BLIPBIRD_API_KEY`. Unset the selector for legacy `TWITTERAPI_KEY` routing. |
 | Telegram channels | `TELEGRAM_API_ID`, `TELEGRAM_API_HASH` in `.env` and `telegram.channels` in `war-alert.yml` |
 | FAA NOTAMs (Polish airspace) | `FAA_NMS_CLIENT_ID`, `FAA_NMS_CLIENT_SECRET` in `.env` |
 | Alerts.in.ua | `ALERTSUA_TOKEN` in `.env` |

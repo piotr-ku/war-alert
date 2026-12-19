@@ -221,6 +221,35 @@ class TestAllSourcesTwitterAPI(unittest.TestCase):
             else:
                 os.environ[key] = value
 
+    @patch.dict(os.environ, {
+        "TWITTER_PROVIDER": "blipbird",
+        "TWITTERAPI_KEY": "legacy",
+        "TWITTERAPI_BASE_URL": "https://old.example",
+        "BLIPBIRD_API_KEY": "",
+    })
+    @patch("sources.twitterapi.requests.get")
+    def test_blipbird_requires_its_own_key_and_ignores_old_host(self, get):
+        # A stale legacy key must not enable paid reads.
+        config.apply({"twitter": {"usernames": ["example"]}})
+        self.assertEqual(self.war_alert.all_sources(self.logger), [])
+        get.assert_not_called()
+
+        # Register the source and read the nested first page.
+        os.environ["BLIPBIRD_API_KEY"] = "selected"
+        source, = self.war_alert.all_sources(self.logger)
+        get.return_value.status_code = 200
+        get.return_value.json.return_value = _api_response([
+            _tweet_payload(1, "example"),
+        ])
+        self.assertEqual(len(source.fetch(self.logger)), 1)
+        get.assert_called_once_with(
+            "https://api.blipbird.com/twitter/user/last_tweets",
+            headers={"x-api-key": "selected"},
+            allow_redirects=False,
+            params={"userName": "example", "includeReplies": "false"},
+            timeout=30,
+        )
+
     def test_all_sources_adds_twitterapi_when_configured(self):
         os.environ["TWITTERAPI_KEY"] = "test-key"
         config.apply({
