@@ -1,8 +1,10 @@
 """
-    TwitterAPI.io source for war-alert.
+    X timeline source for war-alert.
 
     Environment variables:
-        TWITTERAPI_KEY — API key from twitterapi.io dashboard.
+        TWITTER_PROVIDER — set to blipbird to select its fixed host.
+        BLIPBIRD_API_KEY — separate key for Blipbird.
+        TWITTERAPI_KEY — original provider key.
         TWITTERAPI_BASE_URL — override API host (default api.twitterapi.io).
 
     Usernames are listed in war-alert.yml under twitter.usernames.
@@ -59,20 +61,25 @@ class Tweet(Content):
         return f"{self.title}: {self.description}"
 
 
-def _base_url() -> str:
-    return os.environ.get("TWITTERAPI_BASE_URL", DEFAULT_BASE_URL).rstrip("/")
+def _timeline_config() -> tuple[str, str]:
+    """Read the timeline host and key together."""
+    # Never send a Blipbird key to an old host override.
+    if os.environ.get("TWITTER_PROVIDER") == "blipbird":
+        key = os.getenv("BLIPBIRD_API_KEY", "").strip()
+        return "https://api.blipbird.com", key
+
+    # Keep custom hosts available for existing installations.
+    host = os.getenv("TWITTERAPI_BASE_URL", DEFAULT_BASE_URL).rstrip("/")
+    return host, os.getenv("TWITTERAPI_KEY", "")
+
+
+def timeline_enabled() -> bool:
+    """Enable polling only with a key for the selected service."""
+    return bool(_timeline_config()[1])
 
 
 def _usernames() -> list[str]:
     return config.twitter_usernames()
-
-
-def _api_key() -> str:
-    return os.environ.get("TWITTERAPI_KEY", "")
-
-
-def _headers() -> dict[str, str]:
-    return {"x-api-key": _api_key()}
 
 
 def _log(
@@ -166,7 +173,8 @@ class SourceTwitterAPI(Source):
             Initialize the TwitterAPI source.
         """
         self.logger = logger
-        self.base_url = _base_url()
+        # Keep the selected key paired with its host for the whole poll.
+        self.base_url, self._key = _timeline_config()
 
     def processors(self) -> list[Processor]:
         """
@@ -178,6 +186,10 @@ class SourceTwitterAPI(Source):
         """
             Return tweets from configured usernames (first page, up to 20 each).
         """
+        # A direct caller may bypass the source registration check.
+        if not self._key:
+            return []
+
         usernames = _usernames()
         _log(self.logger, {
             "source": "TwitterAPI",
@@ -210,7 +222,8 @@ class SourceTwitterAPI(Source):
         try:
             response = requests.get(
                 url,
-                headers=_headers(),
+                headers={"x-api-key": self._key},
+                allow_redirects=False,
                 params=params,
                 timeout=REQUEST_TIMEOUT,
             )

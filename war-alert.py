@@ -44,7 +44,7 @@ from sources.alertsua import url as alertsua_url
 from sources.base import Source
 from sources.notam import SourceNotam
 from sources.rss import News, SourceRSS
-from sources.twitterapi import SourceTwitterAPI
+from sources.twitterapi import SourceTwitterAPI, timeline_enabled
 from sources.telegram import (
     SourceTelegram,
     load_channel_configs,
@@ -154,10 +154,8 @@ def all_sources(logger: logging.Logger) -> list[Source]:
     for url in config.rss_urls():
         all_sources.append(SourceRSS(url, logger))
 
-    # Add the TwitterAPI source if the key and usernames are set
-    if os.environ.get("TWITTERAPI_KEY") is not None \
-        and os.environ.get("TWITTERAPI_KEY") != "" \
-        and config.twitter_usernames():
+    # Poll X only when the selected service has a key and handles.
+    if timeline_enabled() and config.twitter_usernames():
         all_sources.append(SourceTwitterAPI(logger))
 
     # Add the Telegram channel source if API credentials and channels are set
